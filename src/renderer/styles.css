@@ -1414,6 +1414,57 @@ dialog.hot-filter-sheet {
   opacity: 0.72;
 }
 
+/* Version row at the bottom of a settings sheet (About-style) */
+.sheet-about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 12px;
+  color: var(--label-secondary);
+}
+
+.about-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.about-version {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  color: var(--label-secondary);
+  opacity: 0.85;
+}
+
+.link-btn {
+  min-height: 24px;
+  padding: 5px 8px;
+  margin: -5px -8px -5px 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-blue);
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.link-btn:hover {
+  color: var(--accent-blue-hover);
+}
+
+.link-btn:disabled {
+  color: var(--label-secondary);
+  opacity: 0.5;
+  cursor: default;
+}
+
 .text-input {
   width: 100%;
   height: 36px;

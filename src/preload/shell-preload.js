@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('xFlowAPI', {
   setPip: (enabled) => ipcRenderer.invoke('window:set-pip', enabled),
   saveSettings: (partial) => ipcRenderer.invoke('settings:save', partial),
   expandKeyword: (keyword) => ipcRenderer.invoke('search:expand-keyword', keyword),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
   recordWatched: (ids) => ipcRenderer.invoke('watched:record', ids),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
   onMaximizedChanged: (callback) => {

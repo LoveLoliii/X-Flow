@@ -414,6 +414,7 @@ function registerIpc() {
       partition: X_PARTITION,
       settings: loadSettings(),
       watchedIds: Array.from(ensureWatchedLoaded()),
+      version: app.getVersion(),
     };
   });
 
@@ -507,6 +508,10 @@ function registerIpc() {
     }
 
     return pipState.active;
+  });
+
+  ipcMain.handle('update:check', () => {
+    triggerUpdateCheck(true);
   });
 
   ipcMain.handle('search:expand-keyword', async (_event, keyword) => {

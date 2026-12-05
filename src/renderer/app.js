@@ -3,6 +3,11 @@
   const config = await api.getConfig();
   let settings = config.settings;
 
+  const versionEl = document.getElementById('app-version');
+  if (versionEl) versionEl.textContent = config.version ? `v${config.version}` : '';
+  const btnCheckUpdate = document.getElementById('btn-check-update');
+  btnCheckUpdate?.addEventListener('click', () => api.checkForUpdates?.());
+
   let hotFilters = {
     keyword: '', nativeVideo: true, minLikes: '10', until: '2026-12-01', since: '2026-11-01',
     ...settings.hotFilters,
