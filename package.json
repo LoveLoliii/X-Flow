@@ -1,6 +1,6 @@
 {
   "name": "x-flow-desktop",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "LoveLoliii",
   "repository": "https://github.com/LoveLoliii/X-Flow.git",
   "description": "X (Twitter) Desktop with Mobile-Style Swipeable Recommended Video Feed",
@@ -17,7 +17,7 @@
     "asarUnpack": ["src/main/x-preload.js"],
     "electronDist": "node_modules/electron/dist",
     "win": { "target": "nsis", "icon": "src/assets/x-flow.ico" },
-    "nsis": { "artifactName": "X-Flow-Setup-${version}-${arch}.${ext}", "installerIcon": "src/assets/x-flow.ico", "uninstallerIcon": "src/assets/x-flow.ico", "createDesktopShortcut": true }
+    "nsis": { "artifactName": "X-Flow-Setup-${version}-${arch}.${ext}", "installerIcon": "src/assets/x-flow.ico", "createDesktopShortcut": true }
   },
   "dependencies": { "electron-updater": "6.8.12" },
   "devDependencies": {
