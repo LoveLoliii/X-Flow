@@ -1442,14 +1442,14 @@ dialog.hot-filter-sheet {
   opacity: 0.72;
 }
 
-/* Version row at the bottom of a settings sheet (About-style) */
-.sheet-about {
+/* Version row at the bottom of the shortcuts popover */
+.about-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 2px;
-  padding-top: 12px;
+  margin-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.09);
   font-size: 12px;
   color: var(--label-secondary);
