@@ -554,7 +554,25 @@ function registerIpc() {
   });
 }
 
+// Only one instance may run: a second copy would own its own window and
+// processes, so closing the visible window would leave the other one running
+// (and holding the install files). A second launch just brings the first
+// window back to front.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (gotSingleInstanceLock) {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+} else {
+  app.quit();
+}
+
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
   configureSessions();
   await applyProxy(loadSettings());
   registerIpc();
