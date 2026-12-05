@@ -4,7 +4,8 @@
   'use strict';
 
   function keywordSearchQuery(filters) {
-    const terms = [filters.keyword, ...(Array.isArray(filters.keywordAliases) ? filters.keywordAliases : [])]
+    const aliases = filters.translateKeyword !== false && Array.isArray(filters.keywordAliases) ? filters.keywordAliases : [];
+    const terms = [filters.keyword, ...aliases]
       .filter(Boolean);
     const unique = [];
     const seen = new Set();

@@ -26,6 +26,7 @@
   });
 
   let hotFilters = {
+    translateKeyword: true,
     keyword: '', nativeVideo: true, minLikes: '10', until: '2026-12-01', since: '2026-11-01',
     ...settings.hotFilters,
   };
@@ -201,6 +202,7 @@
   filterButton.addEventListener('click', () => {
     for (const name of ['keyword', 'minLikes', 'since', 'until']) fields[name].value = hotFilters[name];
     fields.nativeVideo.checked = hotFilters.nativeVideo;
+    fields.translateKeyword.checked = hotFilters.translateKeyword;
     filterDialog.showModal();
   });
   document.getElementById('cancel-hot-filter').onclick = () => filterDialog.close();
@@ -208,11 +210,11 @@
     fields.until.setCustomValidity('');
     fields.keyword.setCustomValidity('');
   };
-  let filterBusy = false;
+  let filterRevision = 0;
   filterForm.onsubmit = async (event) => {
     event.preventDefault();
-    if (filterBusy) return;
     const next = {
+      translateKeyword: fields.translateKeyword.checked,
       keyword: fields.keyword.value.trim(), nativeVideo: fields.nativeVideo.checked,
       minLikes: fields.minLikes.value === '' ? '' : String(fields.minLikes.valueAsNumber),
       since: fields.since.value, until: fields.until.value,
@@ -223,27 +225,32 @@
     if (!hotQuery(next)) fields.keyword.setCustomValidity('请输入关键字或选择至少一项筛选条件。');
     if (!filterForm.reportValidity()) return;
     filterDialog.close();
+    const revision = ++filterRevision;
 
     // A keyword is searched in several languages at once so posts written in
     // English / Japanese / Korean / French / Spanish / Portuguese / German
     // still match it.
-    if (next.keyword && next.keyword !== hotFilters.keyword) {
-      filterBusy = true;
+    if (next.translateKeyword && next.keyword && (next.keyword !== hotFilters.keyword || !hotFilters.translateKeyword)) {
       showToast('正在翻译关键字…');
       try {
         next.keywordAliases = await api.expandKeyword(next.keyword) || [];
       } catch {
         next.keywordAliases = [];
-      } finally {
-        filterBusy = false;
       }
-    } else if (next.keyword) {
+    } else if (next.translateKeyword && next.keyword) {
       next.keywordAliases = Array.isArray(hotFilters.keywordAliases) ? hotFilters.keywordAliases : [];
     } else {
       next.keywordAliases = [];
     }
 
-    if (hotQuery(next) === hotQuery(hotFilters)) return;
+    if (revision !== filterRevision) return;
+    if (hotQuery(next) === hotQuery(hotFilters)) {
+      if (next.translateKeyword !== hotFilters.translateKeyword) {
+        hotFilters = next;
+        api.saveSettings({ hotFilters });
+      }
+      return;
+    }
     hotFilters = next;
     hotPeriod = periodFor(next);
     exhaustedHotQuery = null;
@@ -256,6 +263,10 @@
     bucket.currentIndex = 0;
     hotLiveMode = false;
     consecutiveFilteredBatches = 0;
+    if (activeSource !== 'hot-videos') {
+      bucket.initialized = false;
+      return;
+    }
     if (drawerOpen) toggleDrawer(false);
     reel.switchChannel(bucket.items);
     updateCountsUI();
