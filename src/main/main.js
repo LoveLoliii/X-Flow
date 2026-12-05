@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { isInterestingApiUrl, extractMediaFromGraphqlJson, searchPageExhausted } = require('./x-extractor');
+const { expandKeyword } = require('./keyword-translator');
 
 // Enable seamless video autoplay for the swipeable video feed
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -506,6 +507,17 @@ function registerIpc() {
     }
 
     return pipState.active;
+  });
+
+  ipcMain.handle('search:expand-keyword', async (_event, keyword) => {
+    const text = typeof keyword === 'string' ? keyword.trim() : '';
+    if (!text || text.length > 120) return [];
+    try {
+      return await expandKeyword(session.defaultSession, text);
+    } catch (err) {
+      console.error('[translate] expand keyword failed:', err);
+      return [];
+    }
   });
 
   ipcMain.handle('settings:save', async (_event, partial) => {

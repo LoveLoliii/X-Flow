@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('xFlowAPI', {
   setAlwaysOnTop: (flag) => ipcRenderer.invoke('window:set-always-on-top', flag),
   setPip: (enabled) => ipcRenderer.invoke('window:set-pip', enabled),
   saveSettings: (partial) => ipcRenderer.invoke('settings:save', partial),
+  expandKeyword: (keyword) => ipcRenderer.invoke('search:expand-keyword', keyword),
   recordWatched: (ids) => ipcRenderer.invoke('watched:record', ids),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
   onMaximizedChanged: (callback) => {

@@ -1406,6 +1406,14 @@ dialog.hot-filter-sheet {
   padding-left: 2px;
 }
 
+.field-hint {
+  margin: 0;
+  padding-left: 2px;
+  font-size: 11px;
+  color: var(--label-secondary);
+  opacity: 0.72;
+}
+
 .text-input {
   width: 100%;
   height: 36px;

@@ -9,10 +9,7 @@
   };
 
   function hotQuery(filters) {
-    return [filters.keyword, filters.nativeVideo && 'filter:native_video',
-      filters.minLikes && `min_faves:${filters.minLikes}`,
-      filters.until && `until:${filters.until}`, filters.since && `since:${filters.since}`]
-      .filter(Boolean).join(' ');
+    return window.XFlowQuery.hotQuery(filters);
   }
 
   function buildHotVideosUrl(useLive = false) {
@@ -189,8 +186,10 @@
     fields.until.setCustomValidity('');
     fields.keyword.setCustomValidity('');
   };
-  filterForm.onsubmit = (event) => {
+  let filterBusy = false;
+  filterForm.onsubmit = async (event) => {
     event.preventDefault();
+    if (filterBusy) return;
     const next = {
       keyword: fields.keyword.value.trim(), nativeVideo: fields.nativeVideo.checked,
       minLikes: fields.minLikes.value === '' ? '' : String(fields.minLikes.valueAsNumber),
@@ -202,6 +201,26 @@
     if (!hotQuery(next)) fields.keyword.setCustomValidity('请输入关键字或选择至少一项筛选条件。');
     if (!filterForm.reportValidity()) return;
     filterDialog.close();
+
+    // A keyword is searched in several languages at once so posts written in
+    // English / Japanese / Korean / French / Spanish / Portuguese / German
+    // still match it.
+    if (next.keyword && next.keyword !== hotFilters.keyword) {
+      filterBusy = true;
+      showToast('正在翻译关键字…');
+      try {
+        next.keywordAliases = await api.expandKeyword(next.keyword) || [];
+      } catch {
+        next.keywordAliases = [];
+      } finally {
+        filterBusy = false;
+      }
+    } else if (next.keyword) {
+      next.keywordAliases = Array.isArray(hotFilters.keywordAliases) ? hotFilters.keywordAliases : [];
+    } else {
+      next.keywordAliases = [];
+    }
+
     if (hotQuery(next) === hotQuery(hotFilters)) return;
     hotFilters = next;
     hotPeriod = periodFor(next);
@@ -219,7 +238,8 @@
     reel.switchChannel(bucket.items);
     updateCountsUI();
     navigateWebviewToChannel('hot-videos');
-    showToast('已应用热门筛选');
+    const aliasCount = next.keywordAliases.length;
+    showToast(aliasCount ? `已应用热门筛选（关键字含 ${aliasCount} 种译文）` : '已应用热门筛选');
   };
 
   const metaAvatar = document.getElementById('meta-avatar');
