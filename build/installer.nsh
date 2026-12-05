@@ -3,45 +3,57 @@
 #
 # electron-builder 24.13.3 的「关闭正在运行的 App」检查在 per-user 分支里用
 #   %SYSTEMROOT%\System32\cmd.exe
-# 交给 nsExec::Exec 执行，而 nsExec 不展开环境变量 -> 命令直接以 "error" 失败，
-# 于是「App 正在运行」永远检测不到。升级时旧卸载器无法重命名被占用的
-# X Flow.exe，重试 6 次后弹出「X Flow 无法关闭」，安装中止、安装目录被清空。
+# 交给 nsExec::Exec 执行，而 nsExec 不展开环境变量 -> 命令直接失败，
+# 于是「App 正在运行」检测不到。升级时旧卸载器无法重命名被占用的
+# X Flow.exe，重试 6 次后弹出「X Flow 无法关闭」。
 #
-# 这里用 $SYSDIR 重写检测和结束逻辑，installer 与 uninstaller 共用。
+# 这里用 nsProcess 插件（DLL，不需要拉起 cmd）做检测和结束，避免杀毒软件
+# 拦截安装器派生 cmd.exe；并在复制文件前确认目标文件可写，把「进程已经
+# 结束了但文件还被占用」的窗口也等掉。
 # ---------------------------------------------------------------------------
+
+!include "nsProcess.nsh"
 
 !define XF_APP_EXE "${APP_EXECUTABLE_FILENAME}"
 
-# 当前用户是否还有 X Flow 进程在跑：0 = 有，非 0 = 没有
-!macro XF_FIND_APP _RET
-  nsExec::Exec `"$SYSDIR\cmd.exe" /S /C ""$SYSDIR\tasklist.exe" /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${XF_APP_EXE}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${XF_APP_EXE}\"""`
-
-  Pop ${_RET}
+# 用户刚卸载完就双击安装时，旧卸载器还在 %TEMP%\~nsu.tmp\Un_A.exe 里删文件。
+# 这时开始复制会撞上它正在删的同一批文件，等它走完再继续。
+!macro XF_WAIT_OLD_UNINSTALLER
+  StrCpy $R2 0
+  xfWaitOldUninstaller:
+    ${nsProcess::FindProcess} "Un_A.exe" $R0
+    ${if} $R0 == 0
+      ${if} $R2 < 60
+        IntOp $R2 $R2 + 1
+        Sleep 500
+        Goto xfWaitOldUninstaller
+      ${endif}
+    ${endif}
 !macroend
 
-# 强制结束当前用户的 X Flow 进程
-!macro XF_KILL_APP
-  nsExec::Exec `"$SYSDIR\cmd.exe" /S /C ""$SYSDIR\taskkill.exe" /F /IM "${XF_APP_EXE}" /FI "USERNAME eq %USERNAME%""`
-
-  Pop $R9
+# 复制前确认目标 exe 能写：进程退出后文件可能还有短暂的占用/删除挂起。
+!macro XF_WAIT_WRITABLE
+  CreateDirectory "$INSTDIR"
+  StrCpy $R4 0
+  xfWaitWritable:
+    ClearErrors
+    FileOpen $R2 "$INSTDIR\${XF_APP_EXE}" a
+    ${if} ${Errors}
+      ${if} $R4 < 30
+        IntOp $R4 $R4 + 1
+        # 可能又冒出来一个实例（自启/用户手动打开），再收一次
+        ${nsProcess::KillProcess} "${XF_APP_EXE}" $R3
+        Sleep 500
+        Goto xfWaitWritable
+      ${endif}
+    ${else}
+      FileClose $R2
+    ${endif}
 !macroend
 
 !macro customCheckAppRunning
-  # 用户刚卸载完就双击安装时，旧卸载器还在 %TEMP%\~nsu.tmp\Un_A.exe 里删文件。
-  # 这时开始复制会撞上它正在删的同一批文件，弹出「无法关闭」。先等它走完。
   !ifndef BUILD_UNINSTALLER
-    StrCpy $R2 0
-    xfWaitOldUninstaller:
-      nsExec::Exec `"$SYSDIR\cmd.exe" /S /C ""$SYSDIR\tasklist.exe" /FI "IMAGENAME eq Un_A.exe" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"Un_A.exe\"""`
-
-      Pop $R0
-      ${if} $R0 == 0
-        ${if} $R2 < 60
-          IntOp $R2 $R2 + 1
-          Sleep 500
-          Goto xfWaitOldUninstaller
-        ${endif}
-      ${endif}
+    !insertmacro XF_WAIT_OLD_UNINSTALLER
   !endif
 
   # 自动更新（--updated）时 App 正在退出，先给它一点时间自己走
@@ -49,8 +61,7 @@
     Sleep 1500
   ${endif}
 
-  StrCpy $R0 1
-  !insertmacro XF_FIND_APP $R0
+  ${nsProcess::FindProcess} "${XF_APP_EXE}" $R0
   ${if} $R0 != 0
     Goto xfNotRunning
   ${endif}
@@ -67,16 +78,15 @@
   StrCpy $R1 0
   xfKillLoop:
     IntOp $R1 $R1 + 1
-    !insertmacro XF_KILL_APP
+    ${nsProcess::KillProcess} "${XF_APP_EXE}" $R3
     Sleep 600
 
-    StrCpy $R0 1
-    !insertmacro XF_FIND_APP $R0
+    ${nsProcess::FindProcess} "${XF_APP_EXE}" $R0
     ${if} $R0 != 0
       Goto xfNotRunning
     ${endif}
 
-    ${if} $R1 < 2
+    ${if} $R1 < 3
       Sleep 1200
       Goto xfKillLoop
     ${endif}
@@ -86,4 +96,7 @@
     Quit
 
   xfNotRunning:
+  !ifndef BUILD_UNINSTALLER
+    !insertmacro XF_WAIT_WRITABLE
+  !endif
 !macroend
