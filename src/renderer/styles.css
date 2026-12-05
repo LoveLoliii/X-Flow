@@ -298,6 +298,34 @@ body.mode-reel .titlebar {
 }
 
 /* Windows Caption Controls */
+/* Update-ready pill in the toolbar; only shown once an update is downloaded */
+.update-pill {
+  height: 26px;
+  padding: 0 12px;
+  margin-left: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(10, 132, 255, 0.38);
+  background: rgba(10, 132, 255, 0.16);
+  color: #6fb7ff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.update-pill:hover {
+  background: rgba(10, 132, 255, 0.26);
+  border-color: rgba(10, 132, 255, 0.55);
+}
+
+.update-pill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .win-controls {
   display: flex;
   height: 100%;

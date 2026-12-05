@@ -8,6 +8,23 @@
   const btnCheckUpdate = document.getElementById('btn-check-update');
   btnCheckUpdate?.addEventListener('click', () => api.checkForUpdates?.());
 
+  // Downloaded updates wait for an explicit click; quitting the app is not an install.
+  const btnInstallUpdate = document.getElementById('btn-install-update');
+  btnInstallUpdate?.addEventListener('click', () => {
+    if (btnInstallUpdate.disabled) return;
+    btnInstallUpdate.disabled = true;
+    showToast('正在安装更新，应用会重新启动');
+    setTimeout(async () => {
+      const installed = await api.installUpdate?.();
+      if (!installed) btnInstallUpdate.disabled = false;
+    }, 600);
+  });
+  api.onUpdateReady?.(({ version } = {}) => {
+    if (!btnInstallUpdate) return;
+    btnInstallUpdate.classList.remove('hidden');
+    if (version) btnInstallUpdate.title = `新版本 v${version} 已下载，点击安装并重启`;
+  });
+
   let hotFilters = {
     keyword: '', nativeVideo: true, minLikes: '10', until: '2026-12-01', since: '2026-11-01',
     ...settings.hotFilters,

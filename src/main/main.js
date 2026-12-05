@@ -23,6 +23,13 @@ function notifyUpdateMessage(msg) {
   }
 }
 
+function installDownloadedUpdate() {
+  if (!downloadedUpdateVersion || !app.isPackaged || process.platform !== 'win32') return false;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.quitAndInstall(true, true);
+  return true;
+}
+
 function triggerUpdateCheck(manual = false) {
   if (!(app.isPackaged && process.platform === 'win32')) {
     if (manual) {
@@ -30,11 +37,13 @@ function triggerUpdateCheck(manual = false) {
     }
     return;
   }
-  const { autoUpdater } = require('electron-updater');
-  if (downloadedUpdateVersion && manual) {
-    autoUpdater.quitAndInstall();
+  if (downloadedUpdateVersion) {
+    if (manual) {
+      notifyUpdateMessage(`新版本 v${downloadedUpdateVersion} 已下载，点右上角「安装更新」完成`);
+    }
     return;
   }
+  const { autoUpdater } = require('electron-updater');
   manualUpdateCheck = Boolean(manual);
   autoUpdater.checkForUpdates().catch(() => {});
 }
@@ -207,7 +216,10 @@ function createWindow() {
           },
           {
             label: updateLabel,
-            click: () => triggerUpdateCheck(true),
+            click: () => {
+              if (downloadedUpdateVersion) installDownloadedUpdate();
+              else triggerUpdateCheck(true);
+            },
           },
           { type: 'separator' },
           {
@@ -514,6 +526,8 @@ function registerIpc() {
     triggerUpdateCheck(true);
   });
 
+  ipcMain.handle('update:install', () => installDownloadedUpdate());
+
   ipcMain.handle('search:expand-keyword', async (_event, keyword) => {
     const text = typeof keyword === 'string' ? keyword.trim() : '';
     if (!text || text.length > 120) return [];
@@ -549,7 +563,9 @@ app.whenReady().then(async () => {
     const { autoUpdater } = require('electron-updater');
     autoUpdater.allowPrerelease = false;
     autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
+    // Updates are installed only when the user clicks the toolbar button (or
+    // the menu item); quitting the app normally never triggers an install.
+    autoUpdater.autoInstallOnAppQuit = false;
 
     autoUpdater.on('update-available', (info) => {
       manualUpdateCheck = false;
@@ -566,8 +582,9 @@ app.whenReady().then(async () => {
     autoUpdater.on('update-downloaded', (info) => {
       downloadedUpdateVersion = info?.version || null;
       refreshAppMenu?.();
-      if (downloadedUpdateVersion) {
-        notifyUpdateMessage(`新版本 v${downloadedUpdateVersion} 已就绪，退出应用时将自动完成更新`);
+      if (downloadedUpdateVersion && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('update:ready', { version: downloadedUpdateVersion });
+        notifyUpdateMessage(`新版本 v${downloadedUpdateVersion} 已下载，点右上角「安装更新」重启完成`);
       }
     });
     autoUpdater.on('error', (error) => {

@@ -10,6 +10,12 @@ contextBridge.exposeInMainWorld('xFlowAPI', {
   saveSettings: (partial) => ipcRenderer.invoke('settings:save', partial),
   expandKeyword: (keyword) => ipcRenderer.invoke('search:expand-keyword', keyword),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateReady: (callback) => {
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('update:ready', handler);
+    return () => ipcRenderer.removeListener('update:ready', handler);
+  },
   recordWatched: (ids) => ipcRenderer.invoke('watched:record', ids),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
   onMaximizedChanged: (callback) => {
