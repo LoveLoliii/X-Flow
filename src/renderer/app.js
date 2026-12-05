@@ -230,15 +230,16 @@
     // A keyword is searched in several languages at once so posts written in
     // English / Japanese / Korean / French / Spanish / Portuguese / German
     // still match it.
-    if (next.translateKeyword && next.keyword && (next.keyword !== hotFilters.keyword || !hotFilters.translateKeyword)) {
+    if (next.translateKeyword && next.keyword) {
       showToast('正在翻译关键字…');
       try {
         next.keywordAliases = await api.expandKeyword(next.keyword) || [];
       } catch {
         next.keywordAliases = [];
       }
-    } else if (next.translateKeyword && next.keyword) {
-      next.keywordAliases = Array.isArray(hotFilters.keywordAliases) ? hotFilters.keywordAliases : [];
+      if (!next.keywordAliases.length && next.keyword === hotFilters.keyword && hotFilters.translateKeyword) {
+        next.keywordAliases = hotFilters.keywordAliases || [];
+      }
     } else {
       next.keywordAliases = [];
     }

@@ -4,6 +4,7 @@
 // German). Uses Google's public translate endpoint through the app session,
 // which already carries the configured proxy.
 const TARGET_LANGS = ['en', 'zh-CN', 'ja', 'ko', 'fr', 'es', 'pt', 'de'];
+const { slangTerms, clarifySlang } = require('./search-slang');
 const REQUEST_TIMEOUT_MS = 4000;
 const cache = new Map();
 
@@ -36,19 +37,20 @@ async function expandKeyword(session, keyword) {
   if (!text) return [];
   if (cache.has(text)) return cache.get(text);
 
-  const settled = await Promise.allSettled(TARGET_LANGS.map(lang => translateOne(session, keyword.trim(), lang)));
+  const local = slangTerms(keyword);
+  const phrase = clarifySlang(keyword.trim());
+  const settled = local ? [] : await Promise.allSettled(TARGET_LANGS.map(lang => translateOne(session, phrase, lang)));
   const seen = new Set([text]);
   const aliases = [];
-  for (const result of settled) {
-    if (result.status !== 'fulfilled') continue;
-    const translation = result.value.trim();
+  const translations = local || settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+  for (const translation of translations) {
     const key = normalize(translation);
     if (!translation || seen.has(key)) continue;
     seen.add(key);
     aliases.push(translation);
   }
 
-  cache.set(text, aliases);
+  if (local || settled.every(result => result.status === 'fulfilled' && result.value)) cache.set(text, aliases);
   return aliases;
 }
 
