@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('xFlowAPI', {
   setAlwaysOnTop: (flag) => ipcRenderer.invoke('window:set-always-on-top', flag),
   setPip: (enabled) => ipcRenderer.invoke('window:set-pip', enabled),
   saveSettings: (partial) => ipcRenderer.invoke('settings:save', partial),
-  expandKeyword: (keyword) => ipcRenderer.invoke('search:expand-keyword', keyword),
+  expandKeyword: (keyword, languages) => ipcRenderer.invoke('search:expand-keyword', keyword, languages),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onUpdateReady: (callback) => {

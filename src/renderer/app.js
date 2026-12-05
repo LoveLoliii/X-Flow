@@ -25,8 +25,12 @@
     if (version) btnInstallUpdate.title = `新版本 v${version} 已下载，点击安装并重启`;
   });
 
+  // Order matches the checkbox list in the filter sheet.
+  const DEFAULT_TRANSLATE_LANGS = ['zh-CN', 'en', 'ja', 'ko', 'fr', 'es', 'pt', 'de'];
+
   let hotFilters = {
     translateKeyword: true,
+    translateLangs: DEFAULT_TRANSLATE_LANGS,
     keyword: '', nativeVideo: true, minLikes: '10', until: '2026-12-01', since: '2026-11-01',
     ...settings.hotFilters,
   };
@@ -198,23 +202,40 @@
   const filterDialog = document.getElementById('hot-filter-dialog');
   const filterForm = document.getElementById('hot-filter-form');
   const fields = filterForm.elements;
+  const langGroup = document.getElementById('translate-lang-group');
+  const langBoxes = Array.from(filterForm.elements.translateLang || []);
+
+  function savedTranslateLangs() {
+    return Array.isArray(hotFilters.translateLangs) ? hotFilters.translateLangs : DEFAULT_TRANSLATE_LANGS;
+  }
+
+  function sameLangSet(a = [], b = []) {
+    const left = [...a].sort();
+    const right = [...b].sort();
+    return left.length === right.length && left.every((lang, i) => lang === right[i]);
+  }
 
   filterButton.addEventListener('click', () => {
     for (const name of ['keyword', 'minLikes', 'since', 'until']) fields[name].value = hotFilters[name];
     fields.nativeVideo.checked = hotFilters.nativeVideo;
-    fields.translateKeyword.checked = hotFilters.translateKeyword;
+    fields.translateKeyword.checked = hotFilters.translateKeyword !== false;
+    const saved = savedTranslateLangs();
+    for (const box of langBoxes) box.checked = saved.includes(box.value);
+    langGroup.classList.toggle('hidden', !fields.translateKeyword.checked);
     filterDialog.showModal();
   });
   document.getElementById('cancel-hot-filter').onclick = () => filterDialog.close();
   filterForm.oninput = () => {
     fields.until.setCustomValidity('');
     fields.keyword.setCustomValidity('');
+    langGroup.classList.toggle('hidden', !fields.translateKeyword.checked);
   };
   let filterRevision = 0;
   filterForm.onsubmit = async (event) => {
     event.preventDefault();
     const next = {
       translateKeyword: fields.translateKeyword.checked,
+      translateLangs: langBoxes.filter(box => box.checked).map(box => box.value),
       keyword: fields.keyword.value.trim(), nativeVideo: fields.nativeVideo.checked,
       minLikes: fields.minLikes.value === '' ? '' : String(fields.minLikes.valueAsNumber),
       since: fields.since.value, until: fields.until.value,
@@ -233,11 +254,12 @@
     if (next.translateKeyword && next.keyword) {
       showToast('正在翻译关键字…');
       try {
-        next.keywordAliases = await api.expandKeyword(next.keyword) || [];
+        next.keywordAliases = await api.expandKeyword(next.keyword, next.translateLangs) || [];
       } catch {
         next.keywordAliases = [];
       }
-      if (!next.keywordAliases.length && next.keyword === hotFilters.keyword && hotFilters.translateKeyword) {
+      if (!next.keywordAliases.length && next.keyword === hotFilters.keyword && hotFilters.translateKeyword
+          && sameLangSet(next.translateLangs, savedTranslateLangs())) {
         next.keywordAliases = hotFilters.keywordAliases || [];
       }
     } else {
@@ -246,7 +268,8 @@
 
     if (revision !== filterRevision) return;
     if (hotQuery(next) === hotQuery(hotFilters)) {
-      if (next.translateKeyword !== hotFilters.translateKeyword) {
+      if (next.translateKeyword !== hotFilters.translateKeyword
+          || !sameLangSet(next.translateLangs, savedTranslateLangs())) {
         hotFilters = next;
         api.saveSettings({ hotFilters });
       }

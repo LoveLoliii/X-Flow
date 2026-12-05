@@ -306,6 +306,19 @@
           <label class="hot-filter-row">仅搜索原生视频<input name="nativeVideo" type="checkbox"></label>
           <label class="hot-filter-row">最低点赞数<input class="text-input" name="minLikes" type="number" min="0" max="9007199254740991" step="1" placeholder="不限"></label>
         </div>
+        <div class="field-group hidden" id="translate-lang-group">
+          <span class="field-label">翻译为</span>
+          <div class="lang-grid" role="group" aria-label="翻译语言">
+            <label class="lang-option"><input type="checkbox" name="translateLang" value="zh-CN" checked>中文</label>
+            <label class="lang-option"><input type="checkbox" name="translateLang" value="en" checked>英语</label>
+            <label class="lang-option"><input type="checkbox" name="translateLang" value="ja" checked>日语</label>
+            <label class="lang-option"><input type="checkbox" name="translateLang" value="ko" checked>韩语</label>
+            <label class="lang-option"><input type="checkbox" name="translateLang" value="fr" checked>法语</label>
+            <label class="lang-option"><input type="checkbox" name="translateLang" value="es" checked>西班牙语</label>
+            <label class="lang-option"><input type="checkbox" name="translateLang" value="pt" checked>葡萄牙语</label>
+            <label class="lang-option"><input type="checkbox" name="translateLang" value="de" checked>德语</label>
+          </div>
+        </div>
         <div class="hot-filter-dates">
           <label class="field-group"><span class="field-label">开始日期（含当天）</span><input class="text-input" name="since" type="date"></label>
           <label class="field-group"><span class="field-label">截止日期（不含当天）</span><input class="text-input" name="until" type="date"></label>

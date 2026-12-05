@@ -4,6 +4,9 @@
 // German). Uses Google's public translate endpoint through the app session,
 // which already carries the configured proxy.
 const TARGET_LANGS = ['en', 'zh-CN', 'ja', 'ko', 'fr', 'es', 'pt', 'de'];
+// Slang search terms are authored in this order; the extra variants some
+// entries carry (e.g. GOAT) belong to no single language.
+const SLANG_LANGS = ['zh-CN', 'en', 'ja', 'ko', 'fr', 'es', 'pt', 'de'];
 const { slangTerms, clarifySlang } = require('./search-slang');
 const REQUEST_TIMEOUT_MS = 4000;
 const cache = new Map();
@@ -20,6 +23,12 @@ function parseTranslation(json) {
     .trim();
 }
 
+function selectLangs(languages) {
+  if (!Array.isArray(languages) || languages.length === 0) return [];
+  const wanted = new Set(languages);
+  return TARGET_LANGS.filter(lang => wanted.has(lang));
+}
+
 async function translateOne(session, keyword, lang) {
   const params = new URLSearchParams({
     client: 'gtx', sl: 'auto', tl: lang, dt: 't', q: keyword,
@@ -32,17 +41,35 @@ async function translateOne(session, keyword, lang) {
   return parseTranslation(JSON.parse(await res.text()));
 }
 
-async function expandKeyword(session, keyword) {
+async function expandKeyword(session, keyword, languages = TARGET_LANGS) {
   const text = normalize(keyword);
   if (!text) return [];
-  if (cache.has(text)) return cache.get(text);
+  const langs = selectLangs(languages);
+  if (!langs.length) return [];
+
+  const cacheKey = `${text}|${langs.join(',')}`;
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
 
   const local = slangTerms(keyword);
-  const phrase = clarifySlang(keyword.trim());
-  const settled = local ? [] : await Promise.allSettled(TARGET_LANGS.map(lang => translateOne(session, phrase, lang)));
+  let cacheable = true;
+  let translations;
+  if (local) {
+    const allSelected = langs.length === TARGET_LANGS.length;
+    translations = local.filter((term, index) => {
+      if (!term) return false;
+      if (index < SLANG_LANGS.length) return langs.includes(SLANG_LANGS[index]);
+      return allSelected;
+    });
+  } else {
+    const phrase = clarifySlang(keyword.trim());
+    const settled = await Promise.allSettled(langs.map(lang => translateOne(session, phrase, lang)));
+    translations = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+    // A partial outage must not be cached: the next search retries it.
+    cacheable = settled.every(result => result.status === 'fulfilled' && result.value);
+  }
+
   const seen = new Set([text]);
   const aliases = [];
-  const translations = local || settled.filter(result => result.status === 'fulfilled').map(result => result.value);
   for (const translation of translations) {
     const key = normalize(translation);
     if (!translation || seen.has(key)) continue;
@@ -50,7 +77,7 @@ async function expandKeyword(session, keyword) {
     aliases.push(translation);
   }
 
-  if (local || settled.every(result => result.status === 'fulfilled' && result.value)) cache.set(text, aliases);
+  if (cacheable) cache.set(cacheKey, aliases);
   return aliases;
 }
 

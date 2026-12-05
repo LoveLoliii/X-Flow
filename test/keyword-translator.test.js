@@ -35,3 +35,21 @@ test('a partial translation outage can recover on the next search', async () => 
   fail = false;
   assert.ok((await expandKeyword(session, '秋日风景')).includes('ja'));
 });
+
+test('only the selected translation languages are used', async () => {
+  const offline = { fetch() { throw new Error('unexpected network request'); } };
+  assert.deepEqual(await expandKeyword(offline, '吃瓜', ['en']), ['here for the drama']);
+  assert.deepEqual(await expandKeyword(offline, '吃瓜', ['ja']), ['野次馬']);
+  assert.ok((await expandKeyword(offline, '#NoCap', ['zh-CN'])).includes('真没吹牛'));
+  assert.deepEqual(await expandKeyword(offline, '吃瓜', ['zh-CN']), []);
+
+  const requests = [];
+  const session = { async fetch(url) {
+    requests.push(new URL(url).searchParams.get('tl'));
+    return { ok: true, text: async () => JSON.stringify([[[new URL(url).searchParams.get('tl')]]]) };
+  } };
+  await expandKeyword(session, '秋日风景', ['ja', 'en']);
+  assert.deepEqual(requests, ['en', 'ja']);
+  assert.deepEqual(await expandKeyword(session, '春日风景', []), []);
+  assert.equal(requests.length, 2);
+});

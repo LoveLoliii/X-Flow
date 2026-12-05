@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { isInterestingApiUrl, extractMediaFromGraphqlJson, searchPageExhausted } = require('./x-extractor');
-const { expandKeyword } = require('./keyword-translator');
+const { expandKeyword, TARGET_LANGS } = require('./keyword-translator');
 
 // Enable seamless video autoplay for the swipeable video feed
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -528,11 +528,15 @@ function registerIpc() {
 
   ipcMain.handle('update:install', () => installDownloadedUpdate());
 
-  ipcMain.handle('search:expand-keyword', async (_event, keyword) => {
+  ipcMain.handle('search:expand-keyword', async (_event, keyword, languages) => {
     const text = typeof keyword === 'string' ? keyword.trim() : '';
     if (!text || text.length > 120) return [];
+    const langs = Array.isArray(languages)
+      ? [...new Set(languages)].filter(lang => TARGET_LANGS.includes(lang))
+      : TARGET_LANGS;
+    if (!langs.length) return [];
     try {
-      return await expandKeyword(session.defaultSession, text);
+      return await expandKeyword(session.defaultSession, text, langs);
     } catch (err) {
       console.error('[translate] expand keyword failed:', err);
       return [];
