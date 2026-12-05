@@ -1,0 +1,30 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify release version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable tag matching package.json' }
+      - run: npm ci
+      - run: npm run dist:win
+      - name: Publish installer and update metadata
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = (Get-ChildItem -Path dist/* -File -Include X-Flow-Setup-*.exe,X-Flow-Setup-*.exe.blockmap,latest.yml).FullName
+          if ($files.Count -ne 3) { throw "Expected installer, block map and latest.yml, got: $($files -join ', ')" }
+          gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "X Flow $env:GITHUB_REF_NAME" --generate-notes --latest
