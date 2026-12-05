@@ -27,6 +27,23 @@
 !macroend
 
 !macro customCheckAppRunning
+  # 用户刚卸载完就双击安装时，旧卸载器还在 %TEMP%\~nsu.tmp\Un_A.exe 里删文件。
+  # 这时开始复制会撞上它正在删的同一批文件，弹出「无法关闭」。先等它走完。
+  !ifndef BUILD_UNINSTALLER
+    StrCpy $R2 0
+    xfWaitOldUninstaller:
+      nsExec::Exec `"$SYSDIR\cmd.exe" /S /C ""$SYSDIR\tasklist.exe" /FI "IMAGENAME eq Un_A.exe" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"Un_A.exe\"""`
+
+      Pop $R0
+      ${if} $R0 == 0
+        ${if} $R2 < 60
+          IntOp $R2 $R2 + 1
+          Sleep 500
+          Goto xfWaitOldUninstaller
+        ${endif}
+      ${endif}
+  !endif
+
   # 自动更新（--updated）时 App 正在退出，先给它一点时间自己走
   ${if} ${isUpdated}
     Sleep 1500
