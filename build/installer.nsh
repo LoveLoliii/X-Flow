@@ -16,6 +16,35 @@
 
 !define XF_APP_EXE "${APP_EXECUTABLE_FILENAME}"
 
+# A browser can launch the downloaded EXE with a low-integrity token. Even a
+# per-user install then cannot replace files under LocalAppData. Check before
+# starting the old uninstaller so Retry never loops on an unfixable permission.
+!macro preInit
+  !ifndef BUILD_UNINSTALLER
+    System::Store S
+    System::Alloc 128
+    Pop $0
+    StrCpy $3 0
+    StrCmp $0 0 xfCheckedIntegrity
+    # Current process token (-4), TokenIntegrityLevel (25), TOKEN_MANDATORY_LABEL.
+    System::Call 'advapi32::GetTokenInformation(p -4, i 25, p r0, i 128, *i .r1)i.r2'
+    StrCmp $2 0 xfFreeIntegrity
+    System::Call '*$0(p .r1)'
+    # Mandatory label SIDs have one subauthority: the integrity RID.
+    System::Call 'advapi32::GetSidSubAuthority(p r1, i 0)p.r2'
+    System::Call '*$2(i .r3)'
+    xfFreeIntegrity:
+    System::Free $0
+    xfCheckedIntegrity:
+    ${If} $3 < 8192
+      MessageBox MB_OK|MB_ICONSTOP "安装器没有替换应用文件所需的普通用户权限。请关闭此窗口，将安装包复制到桌面等普通用户目录，再从文件资源管理器双击副本重试。" /SD IDOK
+      SetErrorLevel 5
+      Quit
+    ${EndIf}
+    System::Store L
+  !endif
+!macroend
+
 # 用户刚卸载完就双击安装时，旧卸载器还在 %TEMP%\~nsu.tmp\Un_A.exe 里删文件。
 # 这时开始复制会撞上它正在删的同一批文件，等它走完再继续。
 !macro XF_WAIT_OLD_UNINSTALLER
