@@ -25,6 +25,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = (Get-ChildItem -Path dist/* -File -Include X-Flow-Setup-*.exe,X-Flow-Setup-*.exe.blockmap,latest.yml).FullName
-          if ($files.Count -ne 3) { throw "Expected installer, block map and latest.yml, got: $($files -join ', ')" }
-          gh release create $env:GITHUB_REF_NAME @files --verify-tag --title "X Flow $env:GITHUB_REF_NAME" --generate-notes --latest
+          $assets = (Get-ChildItem -Path dist/* -File -Include X-Flow-Setup-*.exe,X-Flow-Update-*.exe,X-Flow-Update-*.exe.blockmap,latest.yml).FullName
+          if ($assets.Count -ne 4) { throw "Expected Setup exe, Update exe, Update blockmap and latest.yml, got: $($assets -join ', ')" }
+          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "X Flow $env:GITHUB_REF_NAME" --generate-notes --latest

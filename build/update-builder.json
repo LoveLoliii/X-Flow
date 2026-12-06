@@ -1,0 +1,23 @@
+{
+  "appId": "desktop.xflow.app",
+  "productName": "X Flow",
+  "publish": {
+    "provider": "github",
+    "owner": "LoveLoliii",
+    "repo": "X-Flow",
+    "releaseType": "release"
+  },
+  "files": ["src/**/*", "!src/assets/*.png"],
+  "asarUnpack": ["src/main/x-preload.js"],
+  "electronDist": "node_modules/electron/dist",
+  "win": {
+    "target": "nsis",
+    "icon": "src/assets/x-flow.ico"
+  },
+  "nsis": {
+    "include": "build/update-installer.nsh",
+    "artifactName": "X-Flow-Update-${version}-${arch}.${ext}",
+    "installerIcon": "src/assets/x-flow.ico",
+    "createDesktopShortcut": true
+  }
+}

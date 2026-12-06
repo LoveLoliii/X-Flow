@@ -1,13 +1,15 @@
 {
   "name": "x-flow-desktop",
-  "version": "1.1.14",
+  "version": "1.1.15",
   "author": "LoveLoliii",
   "repository": "https://github.com/LoveLoliii/X-Flow.git",
   "description": "X (Twitter) Desktop with Mobile-Style Swipeable Recommended Video Feed",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "npx --yes electron-builder@24.13.3 --win nsis --x64 --publish never"
+    "dist:setup": "npx --yes electron-builder@24.13.3 --win nsis --x64 --publish never",
+    "dist:update": "npx --yes electron-builder@24.13.3 --prepackaged dist/win-unpacked --config build/update-builder.json --win nsis --x64 --publish never",
+    "dist:win": "npm run dist:setup && npm run dist:update"
   },
   "build": {
     "appId": "desktop.xflow.app",
