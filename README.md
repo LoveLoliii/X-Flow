@@ -38,6 +38,10 @@ node launch.js
 npm run dist:win
 ```
 
+## 词库来源
+
+热门搜索的离线中英口语索引取自 [CC-CEDICT（MDBG）](https://www.mdbg.net/chinese/dictionary?page=cc-cedict)。索引只抽取带口语、俚语等标记的义项，并整理为双向检索数据。原词库和派生索引均按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供。维护者可将 UTF-8 版词库的 `.txt.gz` 文件传给 `python scripts/import-colloquial-dictionary.py` 重新生成索引。
+
 ## 快捷键
 
 | 按键 | 功能 |

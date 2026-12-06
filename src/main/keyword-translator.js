@@ -8,6 +8,7 @@ const TARGET_LANGS = ['en', 'zh-CN', 'ja', 'ko', 'fr', 'es', 'pt', 'de'];
 // entries carry (e.g. GOAT) belong to no single language.
 const SLANG_LANGS = ['zh-CN', 'en', 'ja', 'ko', 'fr', 'es', 'pt', 'de'];
 const { slangTerms, clarifySlang } = require('./search-slang');
+const lookupColloquial = require('./colloquial-dictionary');
 const REQUEST_TIMEOUT_MS = 4000;
 const cache = new Map();
 
@@ -51,19 +52,21 @@ async function expandKeyword(session, keyword, languages = TARGET_LANGS) {
   if (cache.has(cacheKey)) return cache.get(cacheKey);
 
   const local = slangTerms(keyword);
+  const entry = lookupColloquial(keyword);
+  const remaining = langs.filter(lang => lang !== entry?.lang);
+  const translations = entry && langs.includes(entry.lang) ? [...entry.translations].slice(0, 4) : [];
   let cacheable = true;
-  let translations;
   if (local) {
     const allSelected = langs.length === TARGET_LANGS.length;
-    translations = local.filter((term, index) => {
+    translations.push(...local.filter((term, index) => {
       if (!term) return false;
-      if (index < SLANG_LANGS.length) return langs.includes(SLANG_LANGS[index]);
+      if (index < SLANG_LANGS.length) return remaining.includes(SLANG_LANGS[index]);
       return allSelected;
-    });
+    }));
   } else {
-    const phrase = clarifySlang(keyword.trim());
-    const settled = await Promise.allSettled(langs.map(lang => translateOne(session, phrase, lang)));
-    translations = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+    const phrase = entry?.gloss || clarifySlang(keyword.trim());
+    const settled = await Promise.allSettled(remaining.map(lang => translateOne(session, phrase, lang)));
+    translations.push(...settled.filter(result => result.status === 'fulfilled').map(result => result.value));
     // A partial outage must not be cached: the next search retries it.
     cacheable = settled.every(result => result.status === 'fulfilled' && result.value);
   }

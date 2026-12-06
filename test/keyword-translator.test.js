@@ -3,6 +3,21 @@ const assert = require('node:assert/strict');
 const { expandKeyword, TARGET_LANGS } = require('../src/main/keyword-translator');
 const { hotQuery } = require('../src/renderer/search-query');
 
+test('uses the bilingual index for complete terms and sends only uncovered languages online', async () => {
+  const requests = [];
+  const session = { async fetch(url) {
+    const lang = new URL(url).searchParams.get('tl');
+    requests.push(lang);
+    return { ok: true, text: async () => JSON.stringify([[[lang]]]) };
+  } };
+  assert.ok((await expandKeyword(session, 'newbie', ['zh-CN', 'de'])).includes('萌新'));
+  assert.deepEqual(requests, ['de']);
+  assert.ok((await expandKeyword(session, '萌新', ['en'])).includes('newbie'));
+  assert.deepEqual(requests, ['de']);
+  await expandKeyword(session, 'newbie at chess', ['zh-CN']);
+  assert.deepEqual(requests, ['de', 'zh-CN']);
+});
+
 test('known slang uses local search terms and keeps the original spelling in the query', async () => {
   const offline = { fetch() { throw new Error('unexpected network request'); } };
   for (const [keyword, expected] of [['#ＮｏＣａｐ！', '真没吹牛'], ['吃瓜群眾', 'here for the drama'], ['spill the tea', '爆八卦']]) {
