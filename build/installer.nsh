@@ -16,15 +16,25 @@
 
 !define XF_APP_EXE "${APP_EXECUTABLE_FILENAME}"
 
-# A browser can launch the downloaded EXE with a low-integrity token. Even a
-# per-user install then cannot replace files under LocalAppData. Check before
-# starting the old uninstaller so Retry never loops on an unfixable permission.
+# Request highestAvailable in the installer manifest (while keeping X Flow.exe itself
+# as normal user asInvoker and uninstaller as user). When double-clicked from a
+# Low-Integrity Downloads folder in Explorer, Explorer (Medium IL) invokes standard
+# Windows UAC elevation directly instead of letting CreateProcess downgrade the
+# installer token to Low IL (4096).
+!macro customHeader
+  !ifndef BUILD_UNINSTALLER
+    RequestExecutionLevel highest
+  !endif
+!macroend
+
+# Defensive fallback: if a standard user or restricted shell still launched the
+# installer below Medium IL (< 8192), attempt explicit UAC runas relaunch first.
 !macro preInit
   !ifndef BUILD_UNINSTALLER
     System::Store S
     System::Alloc 128
     Pop $0
-    StrCpy $3 0
+    StrCpy $3 8192
     StrCmp $0 0 xfCheckedIntegrity
     # Current process token (-4), TokenIntegrityLevel (25), TOKEN_MANDATORY_LABEL.
     System::Call 'advapi32::GetTokenInformation(p -4, i 25, p r0, i 128, *i .r1)i.r2'
@@ -37,7 +47,22 @@
     System::Free $0
     xfCheckedIntegrity:
     ${If} $3 < 8192
-      MessageBox MB_OK|MB_ICONSTOP "安装器没有替换应用文件所需的普通用户权限。请关闭此窗口，将安装包复制到桌面等普通用户目录，再从文件资源管理器双击副本重试。" /SD IDOK
+      ${StdUtils.TestParameter} $4 "xf-elevated"
+      ${If} $4 == ""
+        ${StdUtils.GetAllParameters} $5 0
+        ${If} $5 == ""
+          StrCpy $5 "--xf-elevated"
+        ${Else}
+          StrCpy $5 "$5 --xf-elevated"
+        ${EndIf}
+        System::Call 'shell32::ShellExecuteW(p 0, w "runas", w "$EXEPATH", w r5, w "$EXEDIR", i 1)p.r6'
+        ${If} $6 > 32
+          System::Store L
+          SetErrorLevel 0
+          Quit
+        ${EndIf}
+      ${EndIf}
+      MessageBox MB_OK|MB_ICONSTOP "安装器当前处于受限的低完整性权限，且未能完成授权提权。请允许授权提示，或将安装包复制到桌面后重试。" /SD IDOK
       SetErrorLevel 5
       Quit
     ${EndIf}
